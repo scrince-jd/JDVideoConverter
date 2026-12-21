@@ -1,6 +1,6 @@
 # Just Dance Video Converter
 
-A Windows desktop app (**PyQt6 + FFmpeg**) that batch-converts videos to H.264 MP4 with settings suited to **Just Dance** modding, such as 1920x1620 coach videos with an alpha mask. It encodes on the GPU with **NVIDIA NVENC**, or on the CPU with **x264**.
+A Windows desktop app (**PyQt6 + FFmpeg**) that batch-converts the `.mov` files rendered in **After Effects** to H.264 MP4, ready to edit in programs such as **VEGAS Pro**. I made it for my **Just Dance** mods, so it also handles 1920x1620 coach videos with an alpha mask. It encodes on the GPU with **NVIDIA NVENC**, or on the CPU with **x264**.
 
 ![Main window](docs/screenshot.png)
 
@@ -9,8 +9,9 @@ A Windows desktop app (**PyQt6 + FFmpeg**) that batch-converts videos to H.264 M
 - Batch queue with drag and drop of files and folders, per-file status, log and cancel.
 - Constant quality (CQ / CRF) or a target file size limit in MB.
 - BT.709 output from ProRes, RGB and untagged HD sources, with Lanczos scaling. HDR sources are not tone-mapped.
-- Fixed keyframe interval (25 frames by default) and no B-frames.
-- Optional resize with presets, audio copy, and 30 → 25 fps conversion for 25 fps material exported at 30 fps.
+- A keyframe every 25 frames by default and no B-frames, so the timeline is quick to scrub in an editor.
+- Optional audio: AAC and MP3 are copied, and other formats, such as the PCM audio of After Effects, are converted to AAC 320 kbps.
+- Optional resize with presets, and 30 → 25 fps conversion for 25 fps material exported at 30 fps.
 - Videos in the queue are never overwritten, and a cancelled or failed encode leaves no broken file. The app asks before it replaces a file in the output folder.
 - Options and output folder are remembered.
 
@@ -35,6 +36,14 @@ py -m pip install -r requirements.txt
 py main.py
 ```
 
+## From After Effects to VEGAS Pro
+
+1. Render from After Effects to `.mov`, for example ProRes 422 or 4444.
+2. Drop the files, or the whole folder, on the app and start the conversion.
+3. Import the `.mp4` files into VEGAS Pro.
+
+Turn on **Include Audio** if the render has sound: it is off by default. H.264 has no transparency, so the alpha channel of a ProRes 4444 or Animation render is lost. Render the mask as a separate black and white video if you need it.
+
 ## Choosing the quality
 
 Lower numbers mean better quality and bigger files. The default is **21**.
@@ -51,6 +60,10 @@ The output is 8-bit 4:2:0 video. Colored edges can look slightly softer than in 
 ### The MP4 looks blurrier than the MOV in MPC-HC
 
 This can be the player and not the file. MPC Video Renderer may scale hardware-decoded MP4 video with the softer D3D11 video processor, while it scales ProRes with shaders. In the MPC Video Renderer settings, turn off **NV12** under *Use D3D11 Video Processor for*, then compare again. `Ctrl+J` shows which scaler is active.
+
+## Encoding settings
+
+The FFmpeg command started from the one that **Topaz Video** uses, and was then modified for this workflow: a 25-frame keyframe interval, constant quality with variable bitrate, full-resolution multipass, a lower AQ strength, and BT.709 output. This project is not affiliated with Topaz Labs, Adobe, VEGAS or Ubisoft.
 
 ## Project layout
 

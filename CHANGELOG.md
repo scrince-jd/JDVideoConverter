@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.1.0
+
+- PCM audio, as in After Effects renders, is converted to AAC. It was copied into the MP4, which many editors and players cannot read. AAC and MP3 are still copied.
+- The README explains the After Effects to VEGAS Pro workflow and where the encoding settings come from.
+
 ## v1.0.0
 
 First release as a standalone project. Compared with the original `simplified_video_converter.py` script:

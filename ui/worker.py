@@ -14,7 +14,7 @@ from core.ffmpeg import (
     build_ffmpeg_cmd,
     ffmpeg_error_lines,
     plan_output_paths,
-    probe_audio_kbps,
+    probe_audio,
     probe_video_stream,
     size_cap_bitrate_kbps,
 )
@@ -98,7 +98,10 @@ class VideoConvertWorker(QThread):
     def _convert(self, file_path: str, out_path: str) -> Tuple[Optional[str], str]:
         """Encodes one file. Returns (error or None, path of the result)."""
         meta = probe_video_stream(file_path, self.ffprobe_exe)
-        bitrate = self._size_cap_bitrate(file_path, meta) if self.settings.get("cap_size") else None
+        audio_kbps = 0
+        if self.settings.get("audio"):
+            meta["audio_codec"], audio_kbps = probe_audio(file_path, self.ffprobe_exe)
+        bitrate = self._size_cap_bitrate(meta, audio_kbps) if self.settings.get("cap_size") else None
 
         # Encode to a new temporary file, so a cancelled or failed encode never leaves a
         # broken .mp4 behind nor destroys the previous version of the output.
@@ -146,7 +149,7 @@ class VideoConvertWorker(QThread):
             if os.path.exists(part_path):
                 os.remove(part_path)
 
-    def _size_cap_bitrate(self, file_path: str, meta: dict) -> int:
+    def _size_cap_bitrate(self, meta: dict, audio_kbps: int) -> int:
         duration = float(meta["duration"])
         if duration <= 0:
             self.log_signal.emit(
@@ -155,8 +158,7 @@ class VideoConvertWorker(QThread):
             )
             return 2500
         target_mb = self.settings["cap_size_mb"]
-        audio = probe_audio_kbps(file_path, self.ffprobe_exe) if self.settings.get("audio") else 0
-        kbps = size_cap_bitrate_kbps(duration, target_mb, audio)
+        kbps = size_cap_bitrate_kbps(duration, target_mb, audio_kbps)
         if kbps == MIN_VIDEO_KBPS:
             self.log_signal.emit("  ↳ The size limit is too low and may not be met", "#fbbf24")
         self.log_signal.emit(
@@ -174,7 +176,7 @@ class VideoConvertWorker(QThread):
         self.log_signal.emit(
             f"Encoder: {s['encoder']} | Quality: {quality} | Color: BT.709 (Lanczos) | "
             f"GOP: {s['keyframes']} | "
-            f"Audio: {'Copy' if s.get('audio') else 'Mute (None)'} | "
+            f"Audio: {'Yes' if s.get('audio') else 'No'} | "
             f"Decimate (30→25): {'On' if s.get('decimate') else 'Off'}",
             "#94a3b8",
         )

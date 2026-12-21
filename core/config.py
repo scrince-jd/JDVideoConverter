@@ -1,6 +1,6 @@
 """Recommended defaults and supported formats."""
 
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 
 # Raise this number when DEFAULT_SETTINGS changes: on the next start the saved
 # encoding options are replaced once by the new defaults (the output folder and

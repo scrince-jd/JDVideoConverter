@@ -4,11 +4,14 @@ import json
 import os
 import shutil
 import subprocess
-from typing import Dict, Iterable, List, Optional
+from typing import Dict, Iterable, List, Optional, Tuple
 
 from core.config import DEFAULT_SETTINGS, SUPPORTED_EXTENSIONS
 
 MIN_VIDEO_KBPS = 200
+# After Effects writes PCM audio, which many editors and players cannot read in an MP4
+COPY_AUDIO_CODECS = ("aac", "mp3")
+AAC_KBPS = 320
 SWS_FLAGS = "lanczos+accurate_rnd+full_chroma_int+full_chroma_inp"
 CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
@@ -80,15 +83,18 @@ def probe_video_stream(file_path: str, ffprobe_exe: Optional[str]) -> Dict[str, 
     return meta
 
 
-def probe_audio_kbps(file_path: str, ffprobe_exe: str) -> int:
-    """Bitrate of the first audio track. 0 without audio, 320 when it is unknown."""
+def probe_audio(file_path: str, ffprobe_exe: Optional[str]) -> Tuple[str, int]:
+    """
+    Codec of the first audio track ("" without audio) and its bitrate in the output:
+    AAC and MP3 are copied, anything else is encoded at AAC_KBPS.
+    """
     try:
         res = subprocess.run(
             [
-                ffprobe_exe,
+                ffprobe_exe or "ffprobe",
                 "-v", "error",
                 "-select_streams", "a:0",
-                "-show_entries", "stream=bit_rate,sample_rate,channels,bits_per_sample",
+                "-show_entries", "stream=codec_name,bit_rate",
                 "-of", "json",
                 file_path,
             ],
@@ -101,14 +107,13 @@ def probe_audio_kbps(file_path: str, ffprobe_exe: str) -> int:
         )
         streams = json.loads(res.stdout).get("streams")
         if not streams:
-            return 0
-        s = streams[0]
-        bits = int(s.get("bit_rate", 0)) or (
-            int(s["sample_rate"]) * int(s["channels"]) * int(s["bits_per_sample"])
-        )
-        return bits // 1000 + 1 if bits else 320
-    except (OSError, KeyError, ValueError, subprocess.SubprocessError):
-        return 320
+            return "", 0
+        codec = streams[0].get("codec_name", "unknown")
+        if codec in COPY_AUDIO_CODECS:
+            return codec, int(streams[0].get("bit_rate", AAC_KBPS * 1000)) // 1000 + 1
+        return codec, AAC_KBPS
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return "unknown", AAC_KBPS
 
 
 def is_rgb_pix_fmt(pix_fmt: str) -> bool:
@@ -252,7 +257,11 @@ def build_ffmpeg_cmd(
     cmd += ["-vf", ",".join(filters)]
 
     if settings.get("audio"):
-        cmd += ["-map", "0:a:0?", "-c:a", "copy"]
+        cmd += ["-map", "0:a:0?"]
+        if meta.get("audio_codec") in COPY_AUDIO_CODECS:
+            cmd += ["-c:a", "copy"]
+        else:
+            cmd += ["-c:a", "aac", "-b:a", f"{AAC_KBPS}k"]
     else:
         cmd.append("-an")
 

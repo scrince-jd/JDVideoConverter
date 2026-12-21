@@ -15,7 +15,7 @@ from PyQt6.QtCore import QSettings
 from PyQt6.QtWidgets import QApplication
 
 from core.config import DEFAULT_SETTINGS, SETTINGS_VERSION
-from core.ffmpeg import find_executable, probe_video_stream
+from core.ffmpeg import find_executable, probe_audio, probe_video_stream
 from ui.main_window import VideoConverterWindow
 
 FFMPEG, FFPROBE = find_executable("ffmpeg"), find_executable("ffprobe")
@@ -160,12 +160,36 @@ class AppTests(unittest.TestCase):
         self.assertEqual(sorted(os.listdir(self.src)), ["a.mp4", "a_converted.mp4"])
 
     def test_error_shows_the_cause(self):
-        path = os.path.join(self.src, "a.wmv")
-        make_clip(path, codec=("-f", "lavfi", "-i", "sine=d=1", "-c:v", "wmv2", "-c:a", "wmav2"))
+        path = os.path.join(self.src, "a.mov")
+        with open(path, "w") as f:
+            f.write("not a video")
+        self.win._add_paths([path])
+        self.convert()
+        self.assertIn("moov atom not found", self.status(0))
+
+    def test_after_effects_render(self):
+        """ProRes 4444 with alpha and PCM audio, as rendered by After Effects."""
+        self.win._add_paths([self.clip("ae.mov", codec=(
+            "-f", "lavfi", "-i", "sine=r=48000:d=1", "-c:a", "pcm_s16le",
+            "-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le"))])
+        self.win.audio_cb.setChecked(True)
+        self.convert()
+        out = os.path.join(self.out, "ae.mp4")
+        self.assertEqual(probe_audio(out, FFPROBE)[0], "aac")
+        self.assertEqual(probe_video_stream(out, FFPROBE)["pix_fmt"], "yuv420p")
+
+    def test_aac_is_copied(self):
+        path = self.clip("a.mov", codec=(
+            "-f", "lavfi", "-i", "sine=r=48000:d=1", "-c:v", "mjpeg", "-c:a", "aac", "-b:a", "64k"))
         self.win._add_paths([path])
         self.win.audio_cb.setChecked(True)
         self.convert()
-        self.assertIn("wmav2", self.status(0))
+
+        def audio_hash(p):
+            return subprocess.run([FFMPEG, "-v", "error", "-i", p, "-map", "0:a", "-c", "copy",
+                                   "-f", "md5", "-"], check=True, capture_output=True).stdout
+
+        self.assertEqual(audio_hash(os.path.join(self.out, "a.mp4")), audio_hash(path))
 
     def test_every_real_frame_survives_30_to_25(self):
         for rounding in ("near", "up", "down", "zero"):

@@ -233,7 +233,8 @@ class VideoConverterWindow(QMainWindow):
         right_layout.addWidget(QLabel("Options:"), 2, 0)
         opt_sub = QHBoxLayout()
         opt_sub.setSpacing(12)
-        self.audio_cb = QCheckBox("Copy Audio")
+        self.audio_cb = QCheckBox("Include Audio")
+        self.audio_cb.setToolTip("AAC and MP3 are copied. Other formats, such as the PCM of After Effects, become AAC.")
         self.audio_cb.setChecked(DEFAULT_SETTINGS["audio"])
         opt_sub.addWidget(self.audio_cb)
 
