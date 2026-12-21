@@ -78,3 +78,7 @@ tests/              automated tests
 ```
 
 Run the tests with `py -m unittest`. They encode tiny generated clips and do not touch your saved options.
+
+## License
+
+Copyright (C) 2026 scrince. Released under the [GNU General Public License v3.0](LICENSE).
