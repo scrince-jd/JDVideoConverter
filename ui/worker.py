@@ -2,8 +2,8 @@
 
 import os
 import subprocess
-import tempfile
 import threading
+import uuid
 from typing import List, Optional, Tuple
 
 from PyQt6.QtCore import QObject, QThread, pyqtSignal
@@ -106,10 +106,8 @@ class VideoConvertWorker(QThread):
         # Encode to a new temporary file, so a cancelled or failed encode never leaves a
         # broken .mp4 behind nor destroys the previous version of the output.
         base = os.path.splitext(out_path)[0]
-        fd, part_path = tempfile.mkstemp(
-            prefix=os.path.basename(base) + ".", suffix=".part.mp4", dir=self.output_dir
-        )
-        os.close(fd)
+        name = f"{os.path.basename(base)}.{uuid.uuid4().hex[:8]}.part.mp4"
+        part_path = os.path.join(self.output_dir, name)
         try:
             cmd = build_ffmpeg_cmd(
                 self.ffmpeg_exe, file_path, part_path, self.settings, meta, bitrate

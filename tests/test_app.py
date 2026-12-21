@@ -220,6 +220,15 @@ class AppTests(unittest.TestCase):
             self.assertEqual(stream.get(tag), "bt709", tag)
         self.assertEqual(stream["color_range"], "tv")
 
+    def test_folder_without_write_permission(self):
+        user = os.environ["USERNAME"]
+        os.makedirs(self.out, exist_ok=True)
+        subprocess.run(["icacls", self.out, "/deny", f"{user}:(W)"], check=True, capture_output=True)
+        self.addCleanup(subprocess.run, ["icacls", self.out, "/remove:d", user], capture_output=True)
+        self.win._add_paths([self.clip("a.mov")])
+        self.convert()
+        self.assertIn("Failed", self.status(0))
+
     def test_cancel_leaves_no_files(self):
         self.win._add_paths([self.clip("long.mov", seconds=20, size="1920x1080"), self.clip("b.mov")])
         self.win._start_conversion()

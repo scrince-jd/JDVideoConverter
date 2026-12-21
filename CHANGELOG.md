@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.1.1
+
+- Fixed: converting to an output folder without write permission never ended, and Cancel did nothing. It now shows the error.
+
 ## v1.1.0
 
 - PCM audio, as in After Effects renders, is converted to AAC. It was copied into the MP4, which many editors and players cannot read. AAC and MP3 are still copied.
